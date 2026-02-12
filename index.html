@@ -172,6 +172,21 @@
         </div>
     </main>
 
+    <!-- Notification Permission Modal -->
+    <div id="notification-modal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl p-6 md:p-8 text-center transform scale-95 transition-transform duration-300" id="notification-modal-content">
+            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="bell-ring" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2">Enable Notifications</h3>
+            <p class="text-slate-600 mb-6">Get timely reminders for your scheduled events so you never miss a thing.</p>
+            <div class="flex gap-3">
+                <button onclick="closeNotificationModal()" class="flex-1 py-3 px-4 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition-colors">Later</button>
+                <button onclick="requestNotificationPermission()" class="flex-1 py-3 px-4 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200">Enable</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Event Modal -->
     <div id="event-modal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
         <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl transform scale-95 transition-transform duration-300" id="event-modal-content">
@@ -242,7 +257,88 @@
             renderSelectedDateEvents();
             renderAllEvents();
             setupEventListeners();
+            
+            // Notification System Init
+            checkNotificationStatus();
+            startEventTimer();
         });
+
+        // --- Notification Logic ---
+        function checkNotificationStatus() {
+            if ("Notification" in window && Notification.permission === "default") {
+                // Show modal after 2 seconds to not overwhelm the user instantly
+                setTimeout(openNotificationModal, 2000);
+            }
+        }
+
+        function openNotificationModal() {
+            const notifModal = document.getElementById('notification-modal');
+            const notifModalContent = document.getElementById('notification-modal-content');
+            notifModal.classList.remove('hidden');
+            setTimeout(() => {
+                notifModal.classList.remove('opacity-0');
+                notifModalContent.classList.remove('scale-95');
+                notifModalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeNotificationModal() {
+            const notifModal = document.getElementById('notification-modal');
+            const notifModalContent = document.getElementById('notification-modal-content');
+            notifModal.classList.add('opacity-0');
+            notifModalContent.classList.remove('scale-100');
+            notifModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                notifModal.classList.add('hidden');
+            }, 300);
+        }
+
+        function requestNotificationPermission() {
+            if ("Notification" in window) {
+                Notification.requestPermission().then(permission => {
+                    closeNotificationModal();
+                });
+            } else {
+                alert("Your browser does not support desktop notifications.");
+                closeNotificationModal();
+            }
+        }
+
+        function startEventTimer() {
+            // Check for events every 10 seconds
+            setInterval(checkUpcomingEvents, 10000);
+        }
+
+        function checkUpcomingEvents() {
+            if (!("Notification" in window) || Notification.permission !== 'granted') return;
+            
+            const now = new Date();
+            const todayStr = toLocalISOString(now);
+            const todaysEvents = events[todayStr] || [];
+            let needsSave = false;
+
+            todaysEvents.forEach(ev => {
+                if (ev.time && !ev.notified) {
+                    const [evHour, evMinute] = ev.time.split(':').map(Number);
+                    // Create date object for the event time today
+                    const evTimeDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), evHour, evMinute);
+                    
+                    // If the current time is exactly at or has passed the event time
+                    if (now >= evTimeDate) {
+                        new Notification("OmniCal Reminder: " + ev.title, {
+                            body: ev.desc ? ev.desc : "It's time for your scheduled event.",
+                            icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>"
+                        });
+                        
+                        // Mark as notified so we don't spam
+                        ev.notified = true;
+                        needsSave = true;
+                    }
+                }
+            });
+
+            if (needsSave) saveEvents();
+        }
 
         // --- Navigation ---
         function switchTab(tabId) {
@@ -477,7 +573,8 @@
                 id: Date.now().toString(),
                 title: document.getElementById('event-title').value,
                 time: document.getElementById('event-time').value,
-                desc: document.getElementById('event-desc').value
+                desc: document.getElementById('event-desc').value,
+                notified: false // Tracking for the notification timer
             };
             if(!events[selectedDateStr]) events[selectedDateStr] = [];
             events[selectedDateStr].push(newEvent);
