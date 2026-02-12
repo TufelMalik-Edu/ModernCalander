@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniCal - Calendar & Date Tools</title>
+    <!-- Add Logo to Browser Tab -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        /* Custom scrollbar for a polished look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 min-h-screen flex flex-col md:flex-row">
+
+    <!-- Mobile Header -->
+    <div class="md:hidden flex items-center justify-between p-4 bg-white border-b border-slate-200 sticky top-0 z-20">
+        <div class="flex items-center gap-2 text-indigo-600 font-bold text-xl">
+            <i data-lucide="calendar-days"></i> OmniCal
+        </div>
+        <button id="mobile-menu-btn" class="p-2 text-slate-600">
+            <i data-lucide="menu" id="menu-icon"></i>
+        </button>
+    </div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-10 w-64 bg-white border-r border-slate-200 p-6 flex flex-col transition-transform duration-300 ease-in-out -translate-x-full md:translate-x-0">
+        <div class="hidden md:flex items-center gap-2 text-indigo-600 font-bold text-2xl mb-10">
+            <i data-lucide="calendar-days" class="w-7 h-7"></i> OmniCal
+        </div>
+        
+        <nav class="flex flex-col gap-2 w-full">
+            <button onclick="switchTab('calendar')" id="nav-calendar" class="nav-btn active flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium bg-indigo-600 text-white shadow-md shadow-indigo-200">
+                <i data-lucide="calendar"></i> Calendar View
+            </button>
+            <button onclick="switchTab('calculator')" id="nav-calculator" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-slate-600 hover:bg-slate-100 hover:text-indigo-600">
+                <i data-lucide="calculator"></i> Date Tools
+            </button>
+            <button onclick="switchTab('events')" id="nav-events" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-slate-600 hover:bg-slate-100 hover:text-indigo-600">
+                <i data-lucide="list"></i> All Events
+            </button>
+        </nav>
+        
+        <div class="mt-auto pt-6 border-t border-slate-100">
+            <div class="bg-indigo-50 p-4 rounded-xl text-sm text-indigo-800">
+                <h4 class="font-semibold flex items-center gap-2 mb-1"><i data-lucide="info" class="w-4 h-4"></i> Tip</h4>
+                <p>Select a date in the calendar and click the + button to add events.</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 md:p-8 h-screen overflow-y-auto">
+        <div class="max-w-6xl mx-auto">
+            
+            <!-- VIEW: CALENDAR -->
+            <div id="calendar-view" class="tab-content active">
+                <div class="flex flex-col lg:flex-row gap-8">
+                    <!-- Calendar Section -->
+                    <div class="flex-1 bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                        <div class="flex items-center justify-between mb-8">
+                            <div class="flex items-center gap-4">
+                                <h2 id="current-month-year" class="text-2xl md:text-3xl font-bold text-slate-800"></h2>
+                                <button onclick="goToToday()" class="px-3 py-1 text-sm font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors">Today</button>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="changeMonth(-1)" class="p-2 rounded-full hover:bg-slate-100 text-slate-600 transition-colors"><i data-lucide="chevron-left"></i></button>
+                                <button onclick="changeMonth(1)" class="p-2 rounded-full hover:bg-slate-100 text-slate-600 transition-colors"><i data-lucide="chevron-right"></i></button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-7 gap-1 md:gap-2 mb-2 text-center text-sm font-semibold text-slate-400">
+                            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                        </div>
+
+                        <div id="calendar-grid" class="grid grid-cols-7 gap-1 md:gap-2">
+                            <!-- JS will populate days here -->
+                        </div>
+                    </div>
+
+                    <!-- Side Panel: Selected Date -->
+                    <div class="w-full lg:w-80 flex flex-col gap-4">
+                        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                            <div class="mb-6">
+                                <p class="text-slate-500 text-sm font-medium">Selected Date</p>
+                                <h3 id="selected-date-display" class="text-xl font-bold text-slate-800"></h3>
+                            </div>
+
+                            <button onclick="openEventModal()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium flex items-center justify-center gap-2 transition-colors mb-6 shadow-sm shadow-indigo-200">
+                                <i data-lucide="plus" class="w-5 h-5"></i> Add Event
+                            </button>
+
+                            <div id="selected-date-events" class="flex flex-col gap-3">
+                                <!-- Events populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: CALCULATOR -->
+            <div id="calculator-view" class="tab-content max-w-4xl mx-auto space-y-8">
+                <!-- Age Checker -->
+                <div class="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="p-3 bg-indigo-50 text-indigo-600 rounded-2xl"><i data-lucide="calculator"></i></div>
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Age & DOB Checker</h2>
+                            <p class="text-slate-500 text-sm">Find exact age in years, months, and days.</p>
+                        </div>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-8 items-start">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Enter Date of Birth</label>
+                            <input type="date" id="dob-input" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-lg font-medium"/>
+                        </div>
+                        <div class="bg-slate-50 p-6 rounded-2xl border border-slate-100 flex flex-col justify-center min-h-[120px]" id="age-result">
+                            <p class="text-slate-400 text-center">Select a date to calculate age.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Range Calculator -->
+                <div class="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="p-3 bg-emerald-50 text-emerald-600 rounded-2xl"><i data-lucide="calendar-days"></i></div>
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Date Range Calculator</h2>
+                            <p class="text-slate-500 text-sm">Calculate the difference between two dates.</p>
+                        </div>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-6 mb-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Start Date</label>
+                            <input type="date" id="start-date" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none"/>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">End Date</label>
+                            <input type="date" id="end-date" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none"/>
+                        </div>
+                    </div>
+                    <div class="bg-emerald-50 p-6 rounded-2xl border border-emerald-100 flex flex-col justify-center min-h-[120px]" id="range-result">
+                        <p class="text-slate-400 text-center">Select both dates to see the difference.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: EVENTS -->
+            <div id="events-view" class="tab-content max-w-4xl mx-auto">
+                <div class="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-8 flex items-center gap-3">
+                        <i data-lucide="list" class="text-indigo-600"></i> All Scheduled Events
+                    </h2>
+                    <div id="all-events-list" class="space-y-6">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Event Modal -->
+    <div id="event-modal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl transform scale-95 transition-transform duration-300" id="event-modal-content">
+            <div class="flex items-center justify-between p-6 border-b border-slate-100">
+                <h3 class="text-xl font-bold text-slate-800">Add Event</h3>
+                <button onclick="closeEventModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-full">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="event-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Date</label>
+                    <div id="modal-date-display" class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-600 font-medium"></div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Event Title <span class="text-red-500">*</span></label>
+                    <input type="text" id="event-title" required placeholder="e.g. Doctor's Appointment" class="w-full p-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"/>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Time (Optional)</label>
+                    <input type="time" id="event-time" class="w-full p-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"/>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Description (Optional)</label>
+                    <textarea id="event-desc" rows="3" placeholder="Add details here..." class="w-full p-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
+                </div>
+                <div class="pt-4 flex gap-3">
+                    <button type="button" onclick="closeEventModal()" class="flex-1 py-3 px-4 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200">Cancel</button>
+                    <button type="submit" class="flex-1 py-3 px-4 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 shadow-sm shadow-indigo-200">Save Event</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // --- State ---
+        let currentDate = new Date();
+        let selectedDateStr = toLocalISOString(new Date());
+        let events = JSON.parse(localStorage.getItem('omniCalEvents')) || {};
+        const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+        // --- Utils ---
+        function toLocalISOString(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function parseLocalDate(dateStr) {
+            if (!dateStr) return new Date();
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function saveEvents() {
+            localStorage.setItem('omniCalEvents', JSON.stringify(events));
+            renderCalendar();
+            renderSelectedDateEvents();
+            renderAllEvents();
+        }
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderCalendar();
+            renderSelectedDateEvents();
+            renderAllEvents();
+            setupEventListeners();
+        });
+
+        // --- Navigation ---
+        function switchTab(tabId) {
+            // Update buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = 'nav-btn flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-slate-600 hover:bg-slate-100 hover:text-indigo-600';
+            });
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            activeBtn.className = 'nav-btn active flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium bg-indigo-600 text-white shadow-md shadow-indigo-200';
+
+            // Update content views
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(`${tabId}-view`).classList.add('active');
+
+            // Close mobile menu if open
+            if(window.innerWidth < 768) toggleMobileMenu();
+        }
+
+        let isMobileMenuOpen = false;
+        function toggleMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const icon = document.getElementById('menu-icon');
+            isMobileMenuOpen = !isMobileMenuOpen;
+            
+            if(isMobileMenuOpen) {
+                sidebar.classList.remove('-translate-x-full');
+                icon.setAttribute('data-lucide', 'x');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                icon.setAttribute('data-lucide', 'menu');
+            }
+            lucide.createIcons();
+        }
+        document.getElementById('mobile-menu-btn').addEventListener('click', toggleMobileMenu);
+
+        // --- Calendar Logic ---
+        function changeMonth(offset) {
+            currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1);
+            renderCalendar();
+        }
+
+        function goToToday() {
+            currentDate = new Date();
+            selectedDateStr = toLocalISOString(currentDate);
+            renderCalendar();
+            renderSelectedDateEvents();
+        }
+
+        function selectDate(dateStr) {
+            selectedDateStr = dateStr;
+            renderCalendar();
+            renderSelectedDateEvents();
+        }
+
+        function renderCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            document.getElementById('current-month-year').textContent = `${MONTHS[month]} ${year}`;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            let cells = [];
+
+            // Prev month
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const d = new Date(year, month - 1, daysInPrevMonth - i);
+                cells.push({ date: d, isCurrent: false, str: toLocalISOString(d) });
+            }
+            // Current month
+            for (let i = 1; i <= daysInMonth; i++) {
+                const d = new Date(year, month, i);
+                cells.push({ date: d, isCurrent: true, str: toLocalISOString(d) });
+            }
+            // Next month padding
+            const remaining = 42 - cells.length;
+            for (let i = 1; i <= remaining; i++) {
+                const d = new Date(year, month + 1, i);
+                cells.push({ date: d, isCurrent: false, str: toLocalISOString(d) });
+            }
+
+            const todayStr = toLocalISOString(new Date());
+
+            cells.forEach(cell => {
+                const isSelected = cell.str === selectedDateStr;
+                const isToday = cell.str === todayStr;
+                const dayEvents = events[cell.str] || [];
+
+                let btnClass = `aspect-square relative p-1 md:p-2 rounded-xl flex flex-col items-center justify-center text-sm md:text-base transition-all `;
+                btnClass += cell.isCurrent ? 'text-slate-700 font-medium hover:bg-slate-50 ' : 'text-slate-300 ';
+                if(isSelected) btnClass += 'ring-2 ring-indigo-600 bg-indigo-50 text-indigo-700 ';
+
+                let spanClass = `w-8 h-8 flex items-center justify-center rounded-full `;
+                if(isToday) spanClass += 'bg-indigo-600 text-white font-bold ';
+
+                let dotsHtml = '';
+                if(dayEvents.length > 0) {
+                    dotsHtml = '<div class="flex gap-1 mt-1">';
+                    dayEvents.slice(0, 3).forEach(() => {
+                        dotsHtml += '<div class="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>';
+                    });
+                    if(dayEvents.length > 3) dotsHtml += '<div class="w-1.5 h-1.5 rounded-full bg-slate-400"></div>';
+                    dotsHtml += '</div>';
+                }
+
+                grid.innerHTML += `
+                    <button onclick="selectDate('${cell.str}')" class="${btnClass}">
+                        <span class="${spanClass}">${cell.date.getDate()}</span>
+                        ${dotsHtml}
+                    </button>
+                `;
+            });
+        }
+
+        // --- Events Logic ---
+        function renderSelectedDateEvents() {
+            const displayDate = parseLocalDate(selectedDateStr).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+            document.getElementById('selected-date-display').textContent = displayDate;
+            document.getElementById('modal-date-display').textContent = displayDate;
+
+            const container = document.getElementById('selected-date-events');
+            const dayEvents = events[selectedDateStr] || [];
+
+            if (dayEvents.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 flex flex-col items-center gap-2">
+                        <i data-lucide="calendar-days" class="w-8 h-8 opacity-50"></i>
+                        <p class="text-sm">No events for this day</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = dayEvents.map(ev => `
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 group relative">
+                        <h4 class="font-bold text-slate-800 pr-8">${ev.title}</h4>
+                        ${ev.time ? `<div class="flex items-center gap-1 text-xs text-indigo-600 font-semibold mt-1"><i data-lucide="clock" class="w-3 h-3"></i> ${ev.time}</div>` : ''}
+                        ${ev.desc ? `<p class="text-sm text-slate-600 mt-2 line-clamp-2">${ev.desc}</p>` : ''}
+                        <button onclick="deleteEvent('${selectedDateStr}', '${ev.id}')" class="absolute top-4 right-4 text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function renderAllEvents() {
+            const container = document.getElementById('all-events-list');
+            const sortedDates = Object.keys(events).filter(d => events[d].length > 0).sort((a,b) => new Date(a) - new Date(b));
+
+            if(sortedDates.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-20">
+                        <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-slate-50 text-slate-300 mb-4">
+                            <i data-lucide="calendar-days" class="w-10 h-10"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-700 mb-2">No Events Yet</h3>
+                        <p class="text-slate-500">Go to the Calendar view to start adding events to your schedule.</p>
+                        <button onclick="switchTab('calendar')" class="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-xl font-medium hover:bg-indigo-700">Go to Calendar</button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = sortedDates.map(dateStr => `
+                <div class="flex flex-col md:flex-row gap-4 md:gap-8 relative border-b border-slate-100 pb-6 last:border-0 last:pb-0">
+                    <div class="w-full md:w-48 shrink-0">
+                        <div class="sticky top-4">
+                            <span class="inline-block px-3 py-1 bg-indigo-50 text-indigo-700 font-semibold rounded-lg text-sm mb-1">
+                                ${parseLocalDate(dateStr).toLocaleDateString(undefined, { weekday: 'short' })}
+                            </span>
+                            <h3 class="text-xl font-bold text-slate-800">
+                                ${parseLocalDate(dateStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </h3>
+                        </div>
+                    </div>
+                    <div class="flex-1 space-y-3">
+                        ${events[dateStr].map(ev => `
+                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100 group relative">
+                                <h4 class="font-bold text-lg text-slate-800 pr-8">${ev.title}</h4>
+                                ${ev.time ? `<div class="flex items-center gap-1 text-sm text-indigo-600 font-medium mt-1 mb-2"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${ev.time}</div>` : ''}
+                                ${ev.desc ? `<p class="text-slate-600">${ev.desc}</p>` : ''}
+                                <button onclick="deleteEvent('${dateStr}', '${ev.id}')" class="absolute top-4 right-4 text-slate-400 hover:text-red-500 transition-colors md:opacity-0 group-hover:opacity-100">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function deleteEvent(dateStr, id) {
+            events[dateStr] = events[dateStr].filter(ev => ev.id !== id);
+            if(events[dateStr].length === 0) delete events[dateStr];
+            saveEvents();
+        }
+
+        // --- Modal Logic ---
+        const modal = document.getElementById('event-modal');
+        const modalContent = document.getElementById('event-modal-content');
+
+        function openEventModal() {
+            modal.classList.remove('hidden');
+            // small delay for transition
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            }, 10);
+            document.getElementById('event-title').focus();
+        }
+
+        function closeEventModal() {
+            modal.classList.add('opacity-0');
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                document.getElementById('event-form').reset();
+            }, 300);
+        }
+
+        document.getElementById('event-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newEvent = {
+                id: Date.now().toString(),
+                title: document.getElementById('event-title').value,
+                time: document.getElementById('event-time').value,
+                desc: document.getElementById('event-desc').value
+            };
+            if(!events[selectedDateStr]) events[selectedDateStr] = [];
+            events[selectedDateStr].push(newEvent);
+            
+            saveEvents();
+            closeEventModal();
+        });
+
+        // --- Calculator Logic ---
+        function setupEventListeners() {
+            document.getElementById('dob-input').addEventListener('input', calculateAge);
+            document.getElementById('start-date').addEventListener('input', calculateDiff);
+            document.getElementById('end-date').addEventListener('input', calculateDiff);
+        }
+
+        function calculateAge() {
+            const dobStr = document.getElementById('dob-input').value;
+            const resContainer = document.getElementById('age-result');
+            
+            if(!dobStr) {
+                resContainer.innerHTML = '<p class="text-slate-400 text-center">Select a date to calculate age.</p>';
+                return;
+            }
+
+            const dob = parseLocalDate(dobStr);
+            const now = new Date();
+            let years = now.getFullYear() - dob.getFullYear();
+            let months = now.getMonth() - dob.getMonth();
+            let days = now.getDate() - dob.getDate();
+
+            if (days < 0) {
+                months--;
+                const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+                days += prevMonth.getDate();
+            }
+            if (months < 0) {
+                years--;
+                months += 12;
+            }
+
+            if (years < 0) {
+                resContainer.innerHTML = '<p class="text-red-500 font-medium text-center">Date of birth cannot be in the future.</p>';
+            } else {
+                resContainer.innerHTML = `
+                    <div>
+                        <p class="text-sm text-slate-500 mb-1">Exact Age:</p>
+                        <p class="text-2xl font-bold text-slate-800">
+                            <span class="text-indigo-600">${years}</span> Years, 
+                            <span class="text-indigo-600">${months}</span> Months, 
+                            <span class="text-indigo-600">${days}</span> Days
+                        </p>
+                    </div>
+                `;
+            }
+        }
+
+        function calculateDiff() {
+            const d1Str = document.getElementById('start-date').value;
+            const d2Str = document.getElementById('end-date').value;
+            const resContainer = document.getElementById('range-result');
+
+            if(!d1Str || !d2Str) {
+                resContainer.innerHTML = '<p class="text-slate-400 text-center">Select both dates to see the difference.</p>';
+                return;
+            }
+
+            const d1 = parseLocalDate(d1Str);
+            const d2 = parseLocalDate(d2Str);
+            const diffTime = Math.abs(d2 - d1);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            const weeks = (diffDays / 7).toFixed(1);
+            const months = (diffDays / 30.436875).toFixed(1);
+
+            resContainer.innerHTML = `
+                <div>
+                    <p class="text-sm text-slate-600 mb-3">Time between these dates:</p>
+                    <div class="flex flex-wrap gap-4">
+                        <div class="bg-white px-4 py-2 rounded-lg shadow-sm border border-emerald-100">
+                            <span class="font-bold text-emerald-600 text-xl">${diffDays}</span>
+                            <span class="text-slate-500 ml-2 text-sm">Days</span>
+                        </div>
+                        <div class="bg-white px-4 py-2 rounded-lg shadow-sm border border-emerald-100">
+                            <span class="font-bold text-emerald-600 text-xl">${weeks}</span>
+                            <span class="text-slate-500 ml-2 text-sm">Weeks</span>
+                        </div>
+                        <div class="bg-white px-4 py-2 rounded-lg shadow-sm border border-emerald-100">
+                            <span class="font-bold text-emerald-600 text-xl">${months}</span>
+                            <span class="text-slate-500 ml-2 text-sm">Months</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
